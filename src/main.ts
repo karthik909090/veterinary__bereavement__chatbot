@@ -34,6 +34,14 @@ interface HTMLLottiePlayerElement extends HTMLElement {
   pause: () => void;
 }
 
+// The API keys stay on the server; see api/hume-token.js.
+async function fetchAccessToken(): Promise<string> {
+  const response = await fetch('/api/hume-token');
+  if (!response.ok) throw new Error(`Token request failed with status ${response.status}`);
+  const { accessToken } = await response.json();
+  return accessToken;
+}
+
 (async () => {
   const startBtn = document.querySelector<HTMLButtonElement>('button#start-btn');
   const stopBtn = document.querySelector<HTMLButtonElement>('button#stop-btn');
@@ -54,7 +62,6 @@ interface HTMLLottiePlayerElement extends HTMLElement {
     }
   });
 
-  let client: HumeClient | null = null;
   let socket: Hume.empathicVoice.chat.ChatSocket | null = null;
   let connected = false;
   let recorder: MediaRecorder | null = null;
@@ -74,15 +81,11 @@ interface HTMLLottiePlayerElement extends HTMLElement {
       loader?.classList.remove('d-none');
       toggleBtnStates(true);
 
-      if (!client) {
-        client = new HumeClient({
-          apiKey: "your-key-here",
-          secretKey: "your-secret-here",
-        });
-      }
+      // Access tokens are short-lived, so get a new one for every connection.
+      const client = new HumeClient({ accessToken: await fetchAccessToken() });
 
       socket = await client.empathicVoice.chat.connect({
-        configId: "30f4d010-7252-4778-bc5f-1e1de72b3e76",
+        configId: import.meta.env.VITE_HUME_CONFIG_ID,
         resumedChatGroupId: chatGroupId,
       });
 
